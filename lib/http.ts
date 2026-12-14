@@ -83,11 +83,6 @@ export function databaseError(
       "This chain changed in another session. Reload before saving.",
       409,
     );
-  if (error.message.includes("PROTECTED_CHAIN"))
-    throw new AppError(
-      "Built-in chains cannot be deleted. Their steps can be edited directly.",
-      403,
-    );
   if (error.message.includes("NOT_FOUND"))
     throw new AppError("Chain not found.", 404);
   if (error.message.includes("RUN_LIMIT"))

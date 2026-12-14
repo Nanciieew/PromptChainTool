@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Chain } from "@/lib/types";
-import { TOOL } from "@/lib/types";
 import { api, formatDate } from "@/lib/client";
 import { Icon } from "./icons";
 export function ChainList({
@@ -14,20 +13,14 @@ export function ChainList({
   latestRuns: { prompt_chain_id: string; status: string; created_at: string }[];
 }) {
   const [search, setSearch] = useState(""),
-    [filter, setFilter] = useState("all"),
     [busy, setBusy] = useState<string | null>(null),
     [error, setError] = useState("");
   const [deleting, setDeleting] = useState<Chain | null>(null);
   const router = useRouter();
-  const visible = chains.filter(
-    (chain) =>
-      `${chain.name} ${chain.description}`
-        .toLowerCase()
-        .includes(search.toLowerCase()) &&
-      (filter === "all" ||
-        (filter === "yours"
-          ? chain.managed_by === TOOL
-          : chain.managed_by !== TOOL)),
+  const visible = chains.filter((chain) =>
+    `${chain.name} ${chain.description}`
+      .toLowerCase()
+      .includes(search.toLowerCase()),
   );
   async function copy(chain: Chain) {
     setBusy(chain.id);
@@ -70,9 +63,6 @@ export function ChainList({
           <h1>
             PROMPT <em>CHAINS.</em>
           </h1>
-          <p className="page-description">
-            Connect a few good prompts. See where the joke goes.
-          </p>
         </div>
         <Link className="button primary" href="/chains/new">
           Create a chain{" "}
@@ -82,21 +72,7 @@ export function ChainList({
         </Link>
       </div>
       <div className="section-top">
-        <div className="filter-pills" aria-label="Filter chains">
-          {[
-            ["all", "All chains"],
-            ["yours", "Created here"],
-            ["built-in", "Built-in"],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              aria-pressed={filter === key}
-              onClick={() => setFilter(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <span className="eyebrow">ALL CHAINS</span>
         <label className="search">
           <span className="sr-only">Search chains</span>
           <input
@@ -116,7 +92,6 @@ export function ChainList({
         <span className="eyebrow">
           THE COLLECTION <span className="count">{visible.length}</span>
         </span>
-        <span className="tiny muted">A PROCESS FOR YOUR PUNCHLINES.</span>
       </div>
       {visible.length ? (
         <div className="chain-grid">
@@ -124,7 +99,6 @@ export function ChainList({
             const run = latestRuns.find(
               (run) => run.prompt_chain_id === chain.id,
             );
-            const builtin = chain.managed_by !== TOOL;
             return (
               <article className="chain-card" key={chain.id}>
                 <div className={`chain-card-art art-${index % 3}`}>
@@ -151,16 +125,11 @@ export function ChainList({
                 </div>
                 <div className="chain-card-body">
                   <div className="card-label-row">
-                    <span className="tiny muted">
-                      {builtin ? "BUILT-IN WORKFLOW" : "PROMPT CHAIN"}
-                    </span>
                     {run ? (
                       <span className={`status ${run.status}`}>
                         {run.status}
                       </span>
-                    ) : (
-                      <span className="tiny muted">NOT RUN YET</span>
-                    )}
+                    ) : null}
                   </div>
                   <h2>
                     <Link href={`/chains/${chain.id}`}>{chain.name}</Link>
@@ -195,17 +164,15 @@ export function ChainList({
                       >
                         <Icon name="copy" size={17} />
                       </button>
-                      {!builtin && (
-                        <button
-                          className="icon-button"
-                          title={`Delete ${chain.name}`}
-                          aria-label={`Delete ${chain.name}`}
-                          disabled={busy === chain.id}
-                          onClick={() => setDeleting(chain)}
-                        >
-                          <Icon name="trash" size={17} />
-                        </button>
-                      )}
+                      <button
+                        className="icon-button"
+                        title={`Delete ${chain.name}`}
+                        aria-label={`Delete ${chain.name}`}
+                        disabled={busy === chain.id}
+                        onClick={() => setDeleting(chain)}
+                      >
+                        <Icon name="trash" size={17} />
+                      </button>
                     </div>
                   </div>
                   <span className="tiny muted card-date">
@@ -224,11 +191,6 @@ export function ChainList({
           <h2>
             {search ? "NO CHAIN BY THAT NAME." : "LET’S START SOMETHING."}
           </h2>
-          <p>
-            {search
-              ? "Try another search."
-              : "Your first chain is a few prompts away."}
-          </p>
           <Link href="/chains/new" className="button primary">
             Create a chain <Icon name="plus" />
           </Link>
@@ -238,10 +200,6 @@ export function ChainList({
         <ConfirmDialog busy={!!busy} onDismiss={() => setDeleting(null)}>
           <p className="eyebrow">BREAK THE CHAIN?</p>
           <h2 id="delete-title">DELETE THIS CHAIN?</h2>
-          <p>
-            “{deleting.name}” will leave your collection. Unfinished runs will
-            stop. Completed runs and media will remain in run history.
-          </p>
           <div className="actions">
             <button
               className="button secondary"

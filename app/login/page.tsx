@@ -102,9 +102,6 @@ export default async function Login({
               </p>
             </div>
           )}
-          <p className="tiny muted">
-            ACCESS IS LIMITED TO THE HUMOR PROJECT SUPERADMINS.
-          </p>
         </section>
       </div>
       <footer className="login-footer">

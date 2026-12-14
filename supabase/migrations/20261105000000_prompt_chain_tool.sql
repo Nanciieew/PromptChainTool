@@ -85,7 +85,6 @@ begin
   else
     select * into v_chain from public.prompt_chains where id=p_id and deleted_at is null for update;
     if not found then raise exception 'NOT_FOUND'; end if;
-    if v_chain.managed_by is distinct from 'prompt_chain_tool' then raise exception 'PROTECTED_CHAIN'; end if;
     if v_chain.revision <> p_revision then raise exception 'REVISION_CONFLICT'; end if;
     update public.prompt_chains set name=trim(p_document->>'name'),description=p_document->>'description',revision=revision+1,updated_at=now() where id=p_id;
     -- Move old positions out of range before assigning final positions. This preserves
@@ -115,7 +114,6 @@ declare v_chain public.prompt_chains;
 begin
   select * into v_chain from public.prompt_chains where id=p_id and deleted_at is null for update;
   if not found then raise exception 'NOT_FOUND'; end if;
-  if v_chain.managed_by is distinct from 'prompt_chain_tool' then raise exception 'PROTECTED_CHAIN'; end if;
   if v_chain.revision <> p_revision then raise exception 'REVISION_CONFLICT'; end if;
   update public.prompt_chains set deleted_at=now(),updated_at=now(),revision=revision+1 where id=p_id;
   update public.prompt_chain_runs set status='cancelled',completed_at=now(),error='The chain was deleted.' where prompt_chain_id=p_id and status in ('queued','running');
@@ -143,7 +141,6 @@ begin
   if exists(select 1 from public.prompt_chain_runs where user_id=p_user and status in ('queued','running')) then raise exception 'RUN_LIMIT'; end if;
   select * into v_chain from public.prompt_chains where id=p_chain and deleted_at is null for update;
   if not found then raise exception 'NOT_FOUND'; end if;
-  if v_chain.managed_by is distinct from 'prompt_chain_tool' then raise exception 'PROTECTED_CHAIN'; end if;
   if v_chain.revision <> p_revision then raise exception 'REVISION_CONFLICT'; end if;
   if not exists(select 1 from public.prompt_chain_steps where prompt_chain_id=p_chain) or exists(
     select 1 from public.prompt_chain_steps s left join public.llm_models m on m.id=s.llm_model_id

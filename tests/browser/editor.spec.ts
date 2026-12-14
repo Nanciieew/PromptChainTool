@@ -433,15 +433,30 @@ test("mobile visualization is vertical and does not overflow the page", async ({
     fullPage: true,
   });
 });
-test("chain cards match the existing graphic language", async ({ page }) => {
+test("all chains share one collection with editable and deletable cards", async ({
+  page,
+}) => {
   await page.goto("/?view=list");
   await expect(
     page.getByRole("heading", { name: "PROMPT CHAINS." }),
   ).toBeVisible();
   await expect(page.locator(".chain-card")).toHaveCount(3);
-  await page.getByRole("button", { name: "Built-in", exact: true }).click();
-  await expect(page.locator(".chain-card")).toHaveCount(1);
-  await page.getByRole("button", { name: "All chains", exact: true }).click();
+  await expect(page.getByText("ALL CHAINS", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Built-in", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Created here", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .locator(".chain-card")
+      .nth(0)
+      .getByRole("button", {
+        name: "Delete The image-to-punchline chain",
+        exact: true,
+      }),
+  ).toBeVisible();
   await page.screenshot({
     path: ".browser-test/collection-desktop.png",
     fullPage: true,
@@ -455,6 +470,8 @@ test("chain cards match the existing graphic language", async ({ page }) => {
   await expect(
     page.getByRole("dialog", { name: "DELETE THIS CHAIN?" }),
   ).toBeVisible();
+  await expect(page.getByRole("dialog").getByText(/“The image-to-punchline chain”/)).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByText(/Completed runs and media/)).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Keep it", exact: true }),
   ).toBeFocused();

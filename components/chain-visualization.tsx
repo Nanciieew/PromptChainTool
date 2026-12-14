@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import type { ChainDocument, Model } from "@/lib/types";
+import { combinePrompts } from "@/lib/prompts";
 import { chainIssues } from "@/lib/validation";
 import { Icon } from "./icons";
 export function ChainVisualization({
@@ -44,10 +45,6 @@ export function ChainVisualization({
             <br />
             <em>WITHOUT THE GUESSWORK.</em>
           </h2>
-          <p>
-            Drag steps to change the sequence. Each move saves automatically.
-            Select a step to edit it.
-          </p>
         </div>
         <span className={`save-badge ${dirty ? "unsaved" : ""}`}>
           {saving
@@ -79,7 +76,6 @@ export function ChainVisualization({
             <span className="node-icon">
               <Icon name="image" size={26} />
             </span>
-            <span className="tiny muted">WHERE IT STARTS</span>
             <strong>YOUR INPUT</strong>
             <span>Image + creative direction</span>
           </li>
@@ -147,11 +143,9 @@ export function ChainVisualization({
                         }
                       />
                     </div>
-                    <span className="tiny muted">STEP {index + 1}</span>
                     <h3>{step.name || "Untitled step"}</h3>
                     <p>
-                      {step.user_prompt ||
-                        step.system_prompt ||
+                      {combinePrompts(step.system_prompt, step.user_prompt) ||
                         "A prompt goes here."}
                     </p>
                     <div className="node-model">
@@ -294,7 +288,6 @@ export function ChainVisualization({
                 <span className="node-icon">
                   <Icon name="sparkle" size={26} />
                 </span>
-                <span className="tiny muted">THE PAYOFF</span>
                 <strong>
                   {last?.output_format === "captions"
                     ? "FIVE MEMES"

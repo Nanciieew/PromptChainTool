@@ -3,13 +3,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Chain, ChainDocument, ChainStep, Model } from "@/lib/types";
-import { TOOL } from "@/lib/types";
 import { chainIssues, documentSchema, moveStep } from "@/lib/validation";
+import {
+  combinePrompts,
+  MAX_PROMPT_LENGTH,
+  splitPrompt,
+} from "@/lib/prompts";
 import { api } from "@/lib/client";
 import { Icon } from "./icons";
 import { ChainVisualization } from "./chain-visualization";
 import { ChainRunPanel, ChainMediaPanel } from "./run-panels";
-function clean(chain: ChainDocument): ChainDocument {
+type EditorStep = Omit<ChainStep, "system_prompt" | "user_prompt"> & {
+  prompt: string;
+};
+type EditorDocument = Omit<ChainDocument, "steps"> & { steps: EditorStep[] };
+
+function clean(chain: ChainDocument): EditorDocument {
   return {
     name: chain.name,
     description: chain.description,
@@ -17,10 +26,19 @@ function clean(chain: ChainDocument): ChainDocument {
       id: step.id,
       name: step.name,
       llm_model_id: step.llm_model_id,
-      system_prompt: step.system_prompt,
-      user_prompt: step.user_prompt,
+      prompt: combinePrompts(step.system_prompt, step.user_prompt),
       include_image: step.include_image,
       output_format: step.output_format,
+    })),
+  };
+}
+function stored(document: EditorDocument): ChainDocument {
+  return {
+    name: document.name,
+    description: document.description,
+    steps: document.steps.map(({ prompt, ...step }) => ({
+      ...step,
+      ...splitPrompt(prompt),
     })),
   };
 }
@@ -33,7 +51,7 @@ export function ChainEditor({
 }) {
   const router = useRouter();
   const [saved, setSaved] = useState(initial);
-  const [document, setDocument] = useState<ChainDocument>(
+  const [document, setDocument] = useState<EditorDocument>(
     initial ? clean(initial) : { name: "", description: "", steps: [] },
   );
   const [baseline, setBaseline] = useState(
@@ -52,8 +70,7 @@ export function ChainEditor({
   const savingRef = useRef(false);
   const stepNameRef = useRef<HTMLInputElement>(null);
   const dirty = JSON.stringify(document) !== baseline;
-  const builtIn = !!saved && saved.managed_by !== TOOL;
-  const issues = chainIssues(document, models);
+  const issues = chainIssues(stored(document), models);
   const chosen =
     document.steps.find((step) => step.id === selected) ?? document.steps[0];
   const selectedIndex = chosen
@@ -90,11 +107,11 @@ export function ChainEditor({
     documentGlobal().addEventListener("click", guard, true);
     return () => documentGlobal().removeEventListener("click", guard, true);
   }, [dirty]);
-  function patch(patch: Partial<ChainDocument>) {
+  function patch(patch: Partial<EditorDocument>) {
     setDocument((value) => ({ ...value, ...patch }));
     setNotice("");
   }
-  function patchStep(patch: Partial<ChainStep>) {
+  function patchStep(patch: Partial<EditorStep>) {
     if (!chosen) return;
     setDocument((value) => ({
       ...value,
@@ -106,13 +123,12 @@ export function ChainEditor({
   }
   function newStep() {
     const id = crypto.randomUUID();
-    const step: ChainStep = {
+    const step: EditorStep = {
       id,
       name: `Step ${document.steps.length + 1}`,
       llm_model_id:
         models.find((model) => model.enabled && model.supported)?.id ?? null,
-      system_prompt: "",
-      user_prompt: "",
+      prompt: "",
       include_image: document.steps.length === 0,
       output_format: "text",
     };
@@ -122,15 +138,13 @@ export function ChainEditor({
   function addExample() {
     const model =
       models.find((model) => model.enabled && model.supported)?.id ?? null;
-    const steps: ChainStep[] = [
+    const steps: EditorStep[] = [
       {
         id: crypto.randomUUID(),
         name: "Describe the image",
         llm_model_id: model,
-        system_prompt:
-          "Describe the visible image accurately. Do not invent identities or hidden context.",
-        user_prompt:
-          "Describe the expression, pose, objects, and situation in two or three concise sentences.",
+        prompt:
+          "Describe the visible image accurately. Do not invent identities or hidden context.\n\nDescribe the expression, pose, objects, and situation in two or three concise sentences.",
         include_image: true,
         output_format: "text",
       },
@@ -138,10 +152,8 @@ export function ChainEditor({
         id: crypto.randomUUID(),
         name: "Find the funny angle",
         llm_model_id: model,
-        system_prompt:
-          "You are a sharp, observant comedy writer. Find a specific relatable premise, with a surprising twist. Avoid slurs and protected-trait insults.",
-        user_prompt:
-          "Using the previous description, write one funny observation about the scene. Be specific, brief, and unexpected.",
+        prompt:
+          "You are a sharp, observant comedy writer. Find a specific relatable premise, with a surprising twist. Avoid slurs and protected-trait insults.\n\nUsing the previous description, write one funny observation about the scene. Be specific, brief, and unexpected.",
         include_image: false,
         output_format: "text",
       },
@@ -149,10 +161,8 @@ export function ChainEditor({
         id: crypto.randomUUID(),
         name: "Write five captions",
         llm_model_id: model,
-        system_prompt:
-          "Write sharp, distinct meme captions. Aim for 4–8 words per caption. Avoid emoji and unsupported characters. Keep captions short enough for a fixed bottom-caption box.",
-        user_prompt:
-          'Turn the previous funny observation into five distinct short captions. Return JSON: {"captions":[five strings]}.',
+        prompt:
+          'Write sharp, distinct meme captions. Aim for 4–8 words per caption. Avoid emoji and unsupported characters. Keep captions short enough for a fixed bottom-caption box.\n\nTurn the previous funny observation into five distinct short captions. Return JSON: {"captions":[five strings]}.',
         include_image: false,
         output_format: "captions",
       },
@@ -169,7 +179,7 @@ export function ChainEditor({
   async function save(nextDocument = document, automatic = false) {
     if (savingRef.current) return;
     setNotice("");
-    const parsed = documentSchema.safeParse(nextDocument);
+    const parsed = documentSchema.safeParse(stored(nextDocument));
     if (!parsed.success) {
       setError(
         `${automatic ? "Order not saved. " : ""}${parsed.error.issues[0].message}`,
@@ -247,20 +257,12 @@ export function ChainEditor({
       <div className="editor-heading">
         <div>
           <p className="eyebrow">
-            {saved
-              ? builtIn
-                ? "BUILT-IN WORKFLOW"
-                : "YOUR NEXT CHAIN REACTION"
-              : "A NEW CHAIN REACTION"}
+            {saved ? "YOUR NEXT CHAIN REACTION" : "A NEW CHAIN REACTION"}
           </p>
           <h1>
             {document.name || "UNTITLED CHAIN"}
             <span className="title-period">.</span>
           </h1>
-          <p className="page-description">
-            {document.description ||
-              "A few connected prompts. Endless possibilities."}
-          </p>
         </div>
         <div className="editor-heading-actions">
           <span className={`save-badge ${dirty ? "unsaved" : ""}`}>
@@ -322,12 +324,6 @@ export function ChainEditor({
           {notice}
         </p>
       )}
-      {builtIn && (
-        <div className="notice">
-          This chain is shared with HumorAdmin. Changes are saved to the catalog
-          and used for future runs in this tool.
-        </div>
-      )}
       <div className="tabs" role="tablist" aria-label="Chain views">
         {tabs.map(([key, icon, label], i) => (
           <button
@@ -384,7 +380,7 @@ export function ChainEditor({
                   />
                 </label>
                 <label>
-                  Description <span className="muted">(optional)</span>
+                  Description
                   <textarea
                     rows={2}
                     maxLength={2000}
@@ -534,11 +530,6 @@ export function ChainEditor({
                       </li>
                     ))}
                   </ol>
-                  <p className="tiny muted reorder-note">
-                    DRAG TO REORDER, OR USE THE ARROWS.
-                    <br />
-                    THE ORDER IS THE RECIPE.
-                  </p>
                 </div>
                 {chosen && (
                   <section className="step-fields">
@@ -610,30 +601,17 @@ export function ChainEditor({
                         </label>
                       </div>
                       <label>
-                        System prompt{" "}
-                        <span className="label-hint">THE ROLE + THE RULES</span>
-                        <textarea
-                          rows={4}
-                          maxLength={10000}
-                          value={chosen.system_prompt}
-                          placeholder="You are a sharp, observant comedy writer…"
-                          onChange={(e) =>
-                            patchStep({ system_prompt: e.target.value })
-                          }
-                        />
-                      </label>
-                      <label>
-                        User prompt{" "}
+                        Instruction{" "}
                         <span className="label-hint">
                           WHAT THIS STEP SHOULD DO
                         </span>
                         <textarea
-                          rows={5}
-                          maxLength={10000}
-                          value={chosen.user_prompt}
-                          placeholder="Using the previous output, write…"
+                          rows={7}
+                          maxLength={MAX_PROMPT_LENGTH}
+                          value={chosen.prompt}
+                          placeholder="Describe what this step should do and any guidance it should follow…"
                           onChange={(e) =>
-                            patchStep({ user_prompt: e.target.value })
+                            patchStep({ prompt: e.target.value })
                           }
                         />
                       </label>
@@ -699,11 +677,6 @@ export function ChainEditor({
               </div>
             )}
             <div className="editor-bottom">
-              <span className="tiny muted">
-                {issues.length
-                  ? `${issues.length} ITEM${issues.length === 1 ? "" : "S"} TO RESOLVE BEFORE RUNNING.`
-                  : "READY FOR A CHAIN REACTION."}
-              </span>
               {document.steps.length > 1 && (
                 <button
                   className="text-link"
@@ -717,7 +690,7 @@ export function ChainEditor({
         )}
         {tab === "visualize" && document.steps.length > 1 && (
           <ChainVisualization
-            chain={document}
+            chain={stored(document)}
             models={models}
             dirty={dirty}
             saving={busy}

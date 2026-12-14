@@ -53,7 +53,7 @@ At least one enabled Gemini model and its enabled provider must already exist in
 6. Save, open **Run chain**, upload a non-animated JPG/PNG/WebP up to 2 MB, and optionally add creative direction. The runner uses an immutable snapshot of that saved chain.
 7. Follow progress in Run History. The browser can close while generation continues. Media stays private, with preview and download available to current superadmins.
 
-Existing built-in chains can be edited directly, including their names, descriptions, prompts, models, step additions/deletions, and ordering. Their saved configurations can run in this tool when they meet its Gemini and five-caption requirements. Copying is optional. Changes apply to future tool runs; running jobs retain their snapshots. Built-in chain deletion remains restricted because deployed workflows reference these records. Deleting a tool-owned chain hides it, stops unfinished work, and retains completed run snapshots and media. Retained media can be found through Run History. Public Gallery publishing, AI image creation, audio/video, and branching are outside this version.
+All chains appear together in **All chains**. Every chain can be edited, copied, or deleted. Deleting a chain hides it, stops unfinished work, and retains completed run snapshots and media. Public Gallery publishing, AI image creation, audio/video, and branching are outside this version.
 
 ## Background execution and recovery
 
@@ -79,7 +79,7 @@ npm run lint
 npm run build
 ```
 
-Database tests use an isolated in-memory PostgreSQL engine (PGlite). They apply the real migration to a catalog fixture and exercise transactional reordering, stale revisions, editing existing chains, legacy audit compatibility, protected built-in deletion, immutable model/prompt snapshots, cancellation, audit records, and database grants. Provider tests mock HTTP responses; no live AI calls are made.
+Database tests use an isolated in-memory PostgreSQL engine (PGlite). They apply the real migration to a catalog fixture and exercise transactional reordering, stale revisions, editing and deleting catalog chains, legacy audit compatibility, immutable model/prompt snapshots, cancellation, audit records, and database grants. Provider tests mock HTTP responses; no live AI calls are made.
 
 Browser tests use Chrome and an isolated test-only server that renders the real UI components with fixture data and mocked API responses. The fixture server is never imported by production routes and provides no authentication bypass. Screenshots are written to the ignored `.browser-test/` directory. Install Chrome, or adjust `playwright.config.ts` to an installed Playwright browser.
 

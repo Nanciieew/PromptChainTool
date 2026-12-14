@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Chain, Media, Run, RunStep } from "@/lib/types";
+import { combinePrompts } from "@/lib/prompts";
 import { api, formatDate } from "@/lib/client";
 import { Icon } from "./icons";
 type HistoryRun = Pick<
@@ -126,9 +127,6 @@ export function ChainRunPanel({
                   </span>
                   <strong>DROP IN A LITTLE INSPIRATION.</strong>
                   <span>Choose an image to get things moving.</span>
-                  <span className="tiny muted">
-                    JPG, PNG OR WEBP · UP TO 2 MB
-                  </span>
                 </>
               )}
               {file && (
@@ -138,7 +136,7 @@ export function ChainRunPanel({
               )}
             </label>
             <label>
-              Creative direction <span className="muted">(optional)</span>
+              Creative direction
               <textarea
                 value={direction}
                 rows={4}
@@ -161,9 +159,6 @@ export function ChainRunPanel({
             {error}
           </p>
         )}
-        <p className="tiny muted">
-          RUNS CONTINUE IN THE BACKGROUND. YOU CAN COME BACK FOR THE PUNCHLINE.
-        </p>
       </section>
       <section className="run-recipe">
         <span className="eyebrow">THE RECIPE</span>
@@ -176,11 +171,6 @@ export function ChainRunPanel({
               </span>
               <span>
                 <strong>{step.name}</strong>
-                <small>
-                  {step.output_format === "captions"
-                    ? "Five captions → five memes"
-                    : "Text → next step"}
-                </small>
               </span>
               <Icon
                 name={step.output_format === "captions" ? "sparkle" : "text"}
@@ -215,7 +205,7 @@ export function MediaGrid({ media }: { media: Media[] }) {
           </a>
           <div>
             <h3>{item.caption}</h3>
-            <span className="tiny muted" suppressHydrationWarning>
+            <span className="card-date" suppressHydrationWarning>
               {formatDate(item.created_at)}
             </span>
             <div className="media-actions">
@@ -270,7 +260,6 @@ export function ChainMediaPanel({ chainId }: { chainId: string }) {
           <p className="eyebrow">THE FRUITS OF YOUR NONSENSE</p>
           <h2>MADE BY THIS CHAIN.</h2>
         </div>
-        <span className="tiny muted">PRIVATE · SUPERADMINS ONLY</span>
       </div>
       {error && (
         <p className="notice error" role="alert">
@@ -361,9 +350,6 @@ export function RunHistory({
               RUN <em>HISTORY.</em>
             </h1>
           )}
-          <p className="page-description">
-            The process, the punchlines, and everything in between.
-          </p>
         </div>
       </div>
       {error && (
@@ -523,9 +509,6 @@ export function RunDetail({
               </>
             )}
           </h1>
-          <p className="page-description">
-            {data.run.snapshot.name} · Version {data.run.snapshot.revision}
-          </p>
         </div>
         <div className="actions">
           <span className={`status large ${data.run.status}`}>
@@ -647,12 +630,13 @@ export function RunDetail({
                 <dl>
                   <dt>Model</dt>
                   <dd>{data.run.snapshot.steps[index]?.model_identifier}</dd>
-                  <dt>System prompt</dt>
+                  <dt>Instruction</dt>
                   <dd>
-                    {data.run.snapshot.steps[index]?.system_prompt || "—"}
+                    {combinePrompts(
+                      data.run.snapshot.steps[index]?.system_prompt ?? "",
+                      data.run.snapshot.steps[index]?.user_prompt ?? "",
+                    ) || "—"}
                   </dd>
-                  <dt>User prompt</dt>
-                  <dd>{data.run.snapshot.steps[index]?.user_prompt || "—"}</dd>
                 </dl>
               </details>
             </section>

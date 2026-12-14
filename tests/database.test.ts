@@ -269,9 +269,15 @@ test("migration, atomic ordering, revisions, snapshots, audit completion, deleti
     logged.rows[0].prompt_snapshot.actual_request,
     logEntry.request,
   );
-  await assert.rejects(
-    db.query("select tool_delete_chain($1,2)", [builtin]),
-    /PROTECTED_CHAIN/,
+  await db.query("select tool_delete_chain($1,2)", [builtin]);
+  assert.equal(
+    (
+      await db.query<{ deleted_at: string | null }>(
+        "select deleted_at from prompt_chains where id=$1",
+        [builtin],
+      )
+    ).rows[0].deleted_at !== null,
+    true,
   );
   const failureChain = (
     await db.query<{ id: string }>(
