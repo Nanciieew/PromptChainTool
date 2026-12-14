@@ -1389,6 +1389,49 @@ main {
   color: var(--muted);
   white-space: nowrap;
 }
+.flow-card {
+  width: 225px;
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+.flow-card[draggable="true"] {
+  cursor: grab;
+}
+.flow-card.is-dragging {
+  opacity: 0.5;
+}
+.flow-card.is-drop-target {
+  outline: 3px solid var(--foreground);
+  outline-offset: 6px;
+}
+.flow-reorder {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+}
+.flow-reorder button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--background);
+  color: var(--foreground);
+}
+.flow-reorder .flow-drag-handle {
+  flex: 1;
+  gap: 5px;
+  font-size: 8px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.flow-drag-handle:active {
+  cursor: grabbing;
+}
 .flow-node {
   position: relative;
   display: flex;
@@ -2553,8 +2596,11 @@ main {
     width: auto;
     font-size: 7px;
   }
-  .flow-node {
+  .flow-card {
     width: min(290px, 100%);
+  }
+  .flow-node {
+    width: 100%;
     min-height: 245px;
     padding: 19px;
   }
@@ -2787,8 +2833,11 @@ main {
   .diagram-canvas {
     container-type: inline-size;
   }
-  .flow-node {
+  .flow-card {
     width: clamp(170px, 18cqw, 225px);
+  }
+  .flow-node {
+    width: 100%;
   }
   .flow-connector {
     width: clamp(38px, 4cqw, 75px);

@@ -49,6 +49,7 @@ export function ChainEditor({
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const [dragging, setDragging] = useState<number | null>(null);
+  const savingRef = useRef(false);
   const stepNameRef = useRef<HTMLInputElement>(null);
   const dirty = JSON.stringify(document) !== baseline;
   const builtIn = !!saved && saved.managed_by !== TOOL;
@@ -58,6 +59,12 @@ export function ChainEditor({
   const selectedIndex = chosen
     ? document.steps.findIndex((step) => step.id === chosen.id)
     : -1;
+  const tabs = [
+    ["edit", "edit", "Edit chain"],
+    ...(document.steps.length > 1 ? [["visualize", "eye", "Visualize"]] : []),
+    ["run", "runs", "Run chain"],
+    ["media", "image", "Media"],
+  ];
   useEffect(() => {
     if (!dirty) return;
     const handler = (event: BeforeUnloadEvent) => {
@@ -159,12 +166,17 @@ export function ChainEditor({
     });
     setSelected(steps[0].id);
   }
-  async function save() {
-    const parsed = documentSchema.safeParse(document);
+  async function save(nextDocument = document, automatic = false) {
+    if (savingRef.current) return;
+    setNotice("");
+    const parsed = documentSchema.safeParse(nextDocument);
     if (!parsed.success) {
-      setError(parsed.error.issues[0].message);
+      setError(
+        `${automatic ? "Order not saved. " : ""}${parsed.error.issues[0].message}`,
+      );
       return;
     }
+    savingRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -182,16 +194,30 @@ export function ChainEditor({
       setSaved(chain);
       setDocument(clean(chain));
       setBaseline(JSON.stringify(clean(chain)));
-      setNotice("All changes saved.");
+      setNotice(
+        automatic ? "Step order saved automatically." : "All changes saved.",
+      );
       if (!saved) {
         router.replace(`/chains/${chain.id}`);
         router.refresh();
       }
     } catch (e) {
-      setError((e as Error).message);
+      setError(
+        `${automatic ? "Order not saved. Your changes are still here; use Save chain to retry. " : ""}${(e as Error).message}`,
+      );
     } finally {
+      savingRef.current = false;
       setBusy(false);
     }
+  }
+  function reorderVisualization(from: number, to: number) {
+    if (busy || savingRef.current || from === to) return;
+    const nextDocument = {
+      ...document,
+      steps: moveStep(document.steps, from, to),
+    };
+    setDocument(nextDocument);
+    void save(nextDocument, true);
   }
   async function copy() {
     if (!saved) return;
@@ -257,9 +283,11 @@ export function ChainEditor({
             className="button secondary"
             disabled={!dirty || busy}
             onClick={() => {
-              setDocument(
-                saved ? clean(saved) : { name: "", description: "", steps: [] },
-              );
+              const nextDocument = saved
+                ? clean(saved)
+                : { name: "", description: "", steps: [] };
+              setDocument(nextDocument);
+              if (nextDocument.steps.length <= 1) setTab("edit");
               setError("");
               setNotice("");
             }}
@@ -268,7 +296,7 @@ export function ChainEditor({
           </button>
           <button
             className="button primary"
-            onClick={save}
+            onClick={() => void save()}
             disabled={busy || (!dirty && !!saved)}
           >
             {busy ? "Saving…" : "Save chain"}
@@ -301,12 +329,7 @@ export function ChainEditor({
         </div>
       )}
       <div className="tabs" role="tablist" aria-label="Chain views">
-        {[
-          ["edit", "edit", "Edit chain"],
-          ["visualize", "eye", "Visualize"],
-          ["run", "runs", "Run chain"],
-          ["media", "image", "Media"],
-        ].map(([key, icon, label], i) => (
+        {tabs.map(([key, icon, label], i) => (
           <button
             key={key}
             id={`tab-${key}`}
@@ -320,13 +343,15 @@ export function ChainEditor({
                 ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
               ) {
                 event.preventDefault();
-                const keys = ["edit", "visualize", "run", "media"];
+                const keys = tabs.map(([key]) => key);
                 const next =
                   event.key === "Home"
                     ? 0
                     : event.key === "End"
-                      ? 3
-                      : (i + (event.key === "ArrowRight" ? 1 : 3)) % 4;
+                      ? keys.length - 1
+                      : (i +
+                          (event.key === "ArrowRight" ? 1 : keys.length - 1)) %
+                        keys.length;
                 setTab(keys[next]);
                 documentGlobal().getElementById(`tab-${keys[next]}`)?.focus();
               }
@@ -679,18 +704,25 @@ export function ChainEditor({
                   ? `${issues.length} ITEM${issues.length === 1 ? "" : "S"} TO RESOLVE BEFORE RUNNING.`
                   : "READY FOR A CHAIN REACTION."}
               </span>
-              <button className="text-link" onClick={() => setTab("visualize")}>
-                See the whole picture <Icon name="eye" size={17} />
-              </button>
+              {document.steps.length > 1 && (
+                <button
+                  className="text-link"
+                  onClick={() => setTab("visualize")}
+                >
+                  See the whole picture <Icon name="eye" size={17} />
+                </button>
+              )}
             </div>
           </>
         )}
-        {tab === "visualize" && (
+        {tab === "visualize" && document.steps.length > 1 && (
           <ChainVisualization
             chain={document}
             models={models}
             dirty={dirty}
+            saving={busy}
             onSelect={selectStep}
+            onReorder={reorderVisualization}
           />
         )}
         {tab === "run" && (
